@@ -17,6 +17,7 @@
   var GRIP_INSET = GRIP_W / 2;            // 手柄中心到所在栏缘的距离（圆条正好骑在栏缘上）
   var EDGE_CLEAR = 2;                     // 左手柄离栏目左缘的最小距离（不越进侧栏/开合圆钮）
   var SBAR_CLEAR = 4;                     // 右手柄离纵向滚动条的最小距离
+  var BACKTOP_SHOW = 240;                 // 回到顶部按钮的出现阈值（#article.scrollTop 超过它才显示）
 
   var state = {
     files: [],            // [{name, rel, size, file, text, from, error}]
@@ -53,6 +54,7 @@
       btnThemeTitle: '切换主题', btnLangTitle: '切换语言（中文 / English）', btnCancelRead: '取消',
       searchPh: '搜索文件名…', searchContent: '全文', searchContentTitle: '在已加载的文件内容中搜索',
       docGripTitle: '拖动调整内容宽度（双击复位）', docWReset: '内容宽度已复位',
+      backTopTitle: '回到顶部',
       rbRestore: '恢复', rbClearCache: '清除缓存', rbTitle: '恢复上次：{folder}',
       rbMeta: '{n} 个文件 · 缓存于 {t}', restoredMsg: '已从缓存恢复，重新「打开文件夹」可刷新内容',
       cacheCleared: '缓存已清除',
@@ -96,6 +98,7 @@
       btnThemeTitle: 'Switch theme', btnLangTitle: 'Switch language (中文 / English)', btnCancelRead: 'Cancel',
       searchPh: 'Search filenames…', searchContent: 'Full text', searchContentTitle: 'Search inside loaded file contents',
       docGripTitle: 'Drag to resize the content width (double-click to reset)', docWReset: 'Content width reset',
+      backTopTitle: 'Back to top',
       rbRestore: 'Restore', rbClearCache: 'Clear cache', rbTitle: 'Restore last: {folder}',
       rbMeta: '{n} files · cached {t}', restoredMsg: 'Restored from cache. Re-open the folder to refresh.',
       cacheCleared: 'Cache cleared',
@@ -624,6 +627,7 @@
     ensureHeadingIds(doc);
     buildToc(doc);
     $('#article').scrollTop = 0;
+    syncBackTop();   // 切文件 / 语言重渲染都会把正文滚回顶部：按钮立即复位（不依赖异步 scroll 事件）
     resolveImages(doc, f);
     if (phrase) highlightInArticle(doc, phrase);
     syncDocGrips();   // 正文（可能带来纵向滚动条）落定后重摆两条宽度手柄
@@ -641,6 +645,29 @@
     $('#btnPrev').disabled = idx <= 0;
     $('#btnNext').disabled = idx < 0 || idx >= state.visible.length - 1;
     $('#navPos').textContent = idx >= 0 ? (idx + 1) + ' / ' + state.visible.length : '';
+  }
+
+  /* ---------- 回到顶部按钮 ----------
+     视口右下角的圆形箭头钮：#article 滚动超过 BACKTOP_SHOW 才出现，点击平滑滚回顶部。
+     显隐只用 .show 类（opacity / visibility 过渡，避免 display 硬切闪烁），并同步
+     button.disabled：隐藏时既点不到、也无法用 Tab 聚焦。
+     全程只改 #article 的滚动位置，不碰地址栏 hash、不产生历史条目。 */
+  function syncBackTop() {
+    var art = $('#article'), btn = $('#btnTop');
+    if (!art || !btn) return;
+    var show = art.scrollTop > BACKTOP_SHOW;
+    if (show === btn.classList.contains('show')) return;
+    btn.classList.toggle('show', show);
+    btn.disabled = !show;
+  }
+
+  function scrollArticleTop() {
+    var art = $('#article');
+    if (!art) return;
+    var reduce = false;
+    try { reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { /* 忽略 */ }
+    try { art.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); }
+    catch (e2) { art.scrollTop = 0; }   // 极旧浏览器不支持 options：直接跳回顶部
   }
 
   /* 链接打开方式（每次重设 innerHTML 后调用，属性重复设置天然幂等）：
@@ -831,6 +858,7 @@
       enableCodeCopy(doc);
       delete art.dataset.prev;
     }
+    syncBackTop();   // 视图高度变化会让 scrollTop 被浏览器夹紧，按钮显隐跟着复位
   }
 
   /* 写入剪贴板：优先 Clipboard API，失败时降级为隐藏 textarea + execCommand */
@@ -1045,6 +1073,7 @@
     $('#btnToc').classList.remove('on');
     $('#welcome').hidden = false;
     document.title = tr('appName');
+    syncBackTop();   // 空态：正文滚动位置归零，按钮立即隐藏
     renderTree();
     try { var db = await idbOpen(); await idbDel(db, 'last'); } catch (e) { /* 忽略 */ }
     $('#restoreBanner').hidden = true;
@@ -1085,6 +1114,8 @@
   });
   $('#btnCopy').addEventListener('click', copyRaw);
   $('#btnRaw').addEventListener('click', toggleRaw);
+  $('#article').addEventListener('scroll', syncBackTop, { passive: true });   // 滚动只切按钮显隐
+  $('#btnTop').addEventListener('click', scrollArticleTop);
   $('#btnCancelRead').addEventListener('click', function () { state.reading = false; toast(tr('stopReading')); });
 
   var searchTimer = null;
@@ -1150,6 +1181,7 @@
   if (window.ResizeObserver) { try { new ResizeObserver(syncDocGrips).observe($('#article')); } catch (e) { /* 忽略 */ } }
   window.addEventListener('resize', syncDocGrips);   // 兜底：无 ResizeObserver 时也要跟住窗口变化
   updateStatus();
+  syncBackTop();   // 初始态（含刷新后浏览器恢复滚动位置）同步一次按钮显隐
   var sessPath = sessionPathFromHash();
   if (sessPath) startSession(sessPath);   // 右键「打开方式」启动：与缓存恢复无关
   else refreshRestoreBanner();

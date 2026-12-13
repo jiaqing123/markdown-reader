@@ -157,6 +157,16 @@ mark{background:var(--mark);padding:0 3px;border-radius:3px}
 .w-card p{margin:6px 0;font-size:13.5px}
 #toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(24px);background:#1b2230;color:#fff;padding:9px 18px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:all .25s;z-index:100;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:70vw}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+/* 回到顶部：固定悬浮在视口右下角的圆形箭头钮，默认半透明，悬停 / 聚焦变实。
+   只在正文滚动超过阈值时由 JS 加 .show（带 opacity / visibility 过渡，不用 display:none）；
+   隐藏态同时保留 pointer-events:none + button.disabled，保证点不到也聚焦不到。
+   z-index 15 低于 #tocPanel(20)：目录面板打开时按钮被自然盖住，不会浮在面板上。 */
+#btnTop{position:fixed;right:24px;bottom:24px;display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:50%;background:var(--panel);color:var(--muted);border:1px solid var(--border);box-shadow:var(--shadow);font-size:20px;line-height:1;z-index:15;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(6px);transition:opacity .18s ease,transform .18s ease,visibility 0s linear .18s,color .15s,border-color .15s,background-color .15s}
+#btnTop.show{opacity:.55;visibility:visible;pointer-events:auto;transform:none;transition:opacity .18s ease,transform .18s ease,visibility 0s,color .15s,border-color .15s,background-color .15s}
+#btnTop.show:hover,#btnTop.show:focus-visible{opacity:1;color:var(--accent);border-color:var(--accent);background:var(--panel)}
+#btnTop:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (hover:none){#btnTop.show{opacity:.72}}   /* 触屏没有 hover 反馈，稍微实一点更好找 */
+@media (prefers-reduced-motion:reduce){#btnTop,#btnTop.show{transition:none}}
 [hidden]{display:none !important}
 @media (max-width:760px){
   #sidebar{width:240px}
@@ -218,6 +228,7 @@ mark{background:var(--mark);padding:0 3px;border-radius:3px}
         <p data-i18n="welcomeP2">支持 .md / .markdown / .mdown / .mkd / .mdx，纯本地运行，无需服务器与网络。</p>
       </div>
     </div>
+    <button id="btnTop" type="button" disabled title="回到顶部" aria-label="回到顶部" data-i18n-title="backTopTitle" data-i18n-aria-label="backTopTitle">↑</button>
     <div id="docGripL" class="docGrip" data-dir="-1" role="separator" aria-orientation="vertical" tabindex="0" title="拖动调整内容宽度（双击复位）" data-i18n-title="docGripTitle" aria-label="拖动调整内容宽度（双击复位）" data-i18n-aria-label="docGripTitle"></div>
     <div id="docGripR" class="docGrip" data-dir="1" role="separator" aria-orientation="vertical" tabindex="0" title="拖动调整内容宽度（双击复位）" data-i18n-title="docGripTitle" aria-label="拖动调整内容宽度（双击复位）" data-i18n-aria-label="docGripTitle"></div>
   </section>

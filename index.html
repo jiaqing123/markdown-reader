@@ -157,6 +157,16 @@ mark{background:var(--mark);padding:0 3px;border-radius:3px}
 .w-card p{margin:6px 0;font-size:13.5px}
 #toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(24px);background:#1b2230;color:#fff;padding:9px 18px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:all .25s;z-index:100;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:70vw}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+/* 回到顶部：固定悬浮在视口右下角的圆形箭头钮，默认半透明，悬停 / 聚焦变实。
+   只在正文滚动超过阈值时由 JS 加 .show（带 opacity / visibility 过渡，不用 display:none）；
+   隐藏态同时保留 pointer-events:none + button.disabled，保证点不到也聚焦不到。
+   z-index 15 低于 #tocPanel(20)：目录面板打开时按钮被自然盖住，不会浮在面板上。 */
+#btnTop{position:fixed;right:24px;bottom:24px;display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:50%;background:var(--panel);color:var(--muted);border:1px solid var(--border);box-shadow:var(--shadow);font-size:20px;line-height:1;z-index:15;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(6px);transition:opacity .18s ease,transform .18s ease,visibility 0s linear .18s,color .15s,border-color .15s,background-color .15s}
+#btnTop.show{opacity:.55;visibility:visible;pointer-events:auto;transform:none;transition:opacity .18s ease,transform .18s ease,visibility 0s,color .15s,border-color .15s,background-color .15s}
+#btnTop.show:hover,#btnTop.show:focus-visible{opacity:1;color:var(--accent);border-color:var(--accent);background:var(--panel)}
+#btnTop:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (hover:none){#btnTop.show{opacity:.72}}   /* 触屏没有 hover 反馈，稍微实一点更好找 */
+@media (prefers-reduced-motion:reduce){#btnTop,#btnTop.show{transition:none}}
 [hidden]{display:none !important}
 @media (max-width:760px){
   #sidebar{width:240px}
@@ -218,6 +228,7 @@ mark{background:var(--mark);padding:0 3px;border-radius:3px}
         <p data-i18n="welcomeP2">支持 .md / .markdown / .mdown / .mkd / .mdx，纯本地运行，无需服务器与网络。</p>
       </div>
     </div>
+    <button id="btnTop" type="button" disabled title="回到顶部" aria-label="回到顶部" data-i18n-title="backTopTitle" data-i18n-aria-label="backTopTitle">↑</button>
     <div id="docGripL" class="docGrip" data-dir="-1" role="separator" aria-orientation="vertical" tabindex="0" title="拖动调整内容宽度（双击复位）" data-i18n-title="docGripTitle" aria-label="拖动调整内容宽度（双击复位）" data-i18n-aria-label="docGripTitle"></div>
     <div id="docGripR" class="docGrip" data-dir="1" role="separator" aria-orientation="vertical" tabindex="0" title="拖动调整内容宽度（双击复位）" data-i18n-title="docGripTitle" aria-label="拖动调整内容宽度（双击复位）" data-i18n-aria-label="docGripTitle"></div>
   </section>
@@ -327,6 +338,7 @@ if(__exports != exports)module.exports = exports;return module.exports}));
   var GRIP_INSET = GRIP_W / 2;            // 手柄中心到所在栏缘的距离（圆条正好骑在栏缘上）
   var EDGE_CLEAR = 2;                     // 左手柄离栏目左缘的最小距离（不越进侧栏/开合圆钮）
   var SBAR_CLEAR = 4;                     // 右手柄离纵向滚动条的最小距离
+  var BACKTOP_SHOW = 240;                 // 回到顶部按钮的出现阈值（#article.scrollTop 超过它才显示）
 
   var state = {
     files: [],            // [{name, rel, size, file, text, from, error}]
@@ -363,6 +375,7 @@ if(__exports != exports)module.exports = exports;return module.exports}));
       btnThemeTitle: '切换主题', btnLangTitle: '切换语言（中文 / English）', btnCancelRead: '取消',
       searchPh: '搜索文件名…', searchContent: '全文', searchContentTitle: '在已加载的文件内容中搜索',
       docGripTitle: '拖动调整内容宽度（双击复位）', docWReset: '内容宽度已复位',
+      backTopTitle: '回到顶部',
       rbRestore: '恢复', rbClearCache: '清除缓存', rbTitle: '恢复上次：{folder}',
       rbMeta: '{n} 个文件 · 缓存于 {t}', restoredMsg: '已从缓存恢复，重新「打开文件夹」可刷新内容',
       cacheCleared: '缓存已清除',
@@ -406,6 +419,7 @@ if(__exports != exports)module.exports = exports;return module.exports}));
       btnThemeTitle: 'Switch theme', btnLangTitle: 'Switch language (中文 / English)', btnCancelRead: 'Cancel',
       searchPh: 'Search filenames…', searchContent: 'Full text', searchContentTitle: 'Search inside loaded file contents',
       docGripTitle: 'Drag to resize the content width (double-click to reset)', docWReset: 'Content width reset',
+      backTopTitle: 'Back to top',
       rbRestore: 'Restore', rbClearCache: 'Clear cache', rbTitle: 'Restore last: {folder}',
       rbMeta: '{n} files · cached {t}', restoredMsg: 'Restored from cache. Re-open the folder to refresh.',
       cacheCleared: 'Cache cleared',
@@ -934,6 +948,7 @@ if(__exports != exports)module.exports = exports;return module.exports}));
     ensureHeadingIds(doc);
     buildToc(doc);
     $('#article').scrollTop = 0;
+    syncBackTop();   // 切文件 / 语言重渲染都会把正文滚回顶部：按钮立即复位（不依赖异步 scroll 事件）
     resolveImages(doc, f);
     if (phrase) highlightInArticle(doc, phrase);
     syncDocGrips();   // 正文（可能带来纵向滚动条）落定后重摆两条宽度手柄
@@ -951,6 +966,29 @@ if(__exports != exports)module.exports = exports;return module.exports}));
     $('#btnPrev').disabled = idx <= 0;
     $('#btnNext').disabled = idx < 0 || idx >= state.visible.length - 1;
     $('#navPos').textContent = idx >= 0 ? (idx + 1) + ' / ' + state.visible.length : '';
+  }
+
+  /* ---------- 回到顶部按钮 ----------
+     视口右下角的圆形箭头钮：#article 滚动超过 BACKTOP_SHOW 才出现，点击平滑滚回顶部。
+     显隐只用 .show 类（opacity / visibility 过渡，避免 display 硬切闪烁），并同步
+     button.disabled：隐藏时既点不到、也无法用 Tab 聚焦。
+     全程只改 #article 的滚动位置，不碰地址栏 hash、不产生历史条目。 */
+  function syncBackTop() {
+    var art = $('#article'), btn = $('#btnTop');
+    if (!art || !btn) return;
+    var show = art.scrollTop > BACKTOP_SHOW;
+    if (show === btn.classList.contains('show')) return;
+    btn.classList.toggle('show', show);
+    btn.disabled = !show;
+  }
+
+  function scrollArticleTop() {
+    var art = $('#article');
+    if (!art) return;
+    var reduce = false;
+    try { reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { /* 忽略 */ }
+    try { art.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); }
+    catch (e2) { art.scrollTop = 0; }   // 极旧浏览器不支持 options：直接跳回顶部
   }
 
   /* 链接打开方式（每次重设 innerHTML 后调用，属性重复设置天然幂等）：
@@ -1141,6 +1179,7 @@ if(__exports != exports)module.exports = exports;return module.exports}));
       enableCodeCopy(doc);
       delete art.dataset.prev;
     }
+    syncBackTop();   // 视图高度变化会让 scrollTop 被浏览器夹紧，按钮显隐跟着复位
   }
 
   /* 写入剪贴板：优先 Clipboard API，失败时降级为隐藏 textarea + execCommand */
@@ -1355,6 +1394,7 @@ if(__exports != exports)module.exports = exports;return module.exports}));
     $('#btnToc').classList.remove('on');
     $('#welcome').hidden = false;
     document.title = tr('appName');
+    syncBackTop();   // 空态：正文滚动位置归零，按钮立即隐藏
     renderTree();
     try { var db = await idbOpen(); await idbDel(db, 'last'); } catch (e) { /* 忽略 */ }
     $('#restoreBanner').hidden = true;
@@ -1395,6 +1435,8 @@ if(__exports != exports)module.exports = exports;return module.exports}));
   });
   $('#btnCopy').addEventListener('click', copyRaw);
   $('#btnRaw').addEventListener('click', toggleRaw);
+  $('#article').addEventListener('scroll', syncBackTop, { passive: true });   // 滚动只切按钮显隐
+  $('#btnTop').addEventListener('click', scrollArticleTop);
   $('#btnCancelRead').addEventListener('click', function () { state.reading = false; toast(tr('stopReading')); });
 
   var searchTimer = null;
@@ -1460,6 +1502,7 @@ if(__exports != exports)module.exports = exports;return module.exports}));
   if (window.ResizeObserver) { try { new ResizeObserver(syncDocGrips).observe($('#article')); } catch (e) { /* 忽略 */ } }
   window.addEventListener('resize', syncDocGrips);   // 兜底：无 ResizeObserver 时也要跟住窗口变化
   updateStatus();
+  syncBackTop();   // 初始态（含刷新后浏览器恢复滚动位置）同步一次按钮显隐
   var sessPath = sessionPathFromHash();
   if (sessPath) startSession(sessPath);   // 右键「打开方式」启动：与缓存恢复无关
   else refreshRestoreBanner();

@@ -228,6 +228,7 @@ flowchart TB
 │      │       #doc 宽度上限 = CSS 变量 --doc-maxw（默认 920px，JS 只覆写这一个变量）
 │      ├─ #tocPanel (hidden, 绝对定位右浮)
 │      ├─ #welcome (hidden) 空态引导卡片
+│      ├─ #btnTop (fixed 视口右下角)  ← 回到顶部圆钮：正文滚动超过 240px 才淡入
 │      ├─ #docGripL (绝对定位, data-dir=-1)  ← 正文栏左缘宽度手柄：靠近栏缘显形 / 拖动改宽 / 双击复位
 │      └─ #docGripR (绝对定位, data-dir=1)   ← 同上，右缘那条
 └─ #toast (右下提示, JS 驱动 class 'show')
@@ -255,6 +256,7 @@ flowchart TB
 | `btnToc` / `tocPanel` | content | 目录开关与面板 | 事件区、`buildToc`、Esc |
 | `btnCopy` / `btnRaw` | toolbar | 复制原文 / 源文本切换 | `copyRaw` / `toggleRaw` |
 | `article` / `doc` | content | 滚动容器 / 渲染挂载点（**几乎所有阅读逻辑的目标**） | `openFile` 及全部 `enableXxx`/`buildToc`/`resolveImages` |
+| `btnTop` | content（fixed，视口右下角） | 回到顶部圆钮（`aria-label`/`title` 走 `tr('backTopTitle')`）：`#article.scrollTop > 240` 才加 `.show` 淡入，点击平滑滚回顶部；`z-index:15` 低于目录面板（20），面板打开时被盖住；隐藏时 `disabled` + 不可点 | `syncBackTop` / `scrollArticleTop`、`#article` 的 scroll 监听 |
 | `docGripL` / `docGripR` | content（article 左右缘） | 正文栏宽度手柄（`role="separator"`，可聚焦，`data-dir` 定左右）：**鼠标移到栏缘附近**（34px 隐形带）才浮出小圆条，拖它改宽、双击复位、`←/→` 微调、Home/End 到最窄/最宽；位置与 aria 数值由 `syncDocGrips()` 算（左手柄避让侧栏与开合圆钮、右手柄避让滚动条）；欢迎页 / 目录面板打开 / ≤760px / 触屏下 CSS 自动隐藏 | `startDocResize` / `resetDocWidth` / `nudgeDocWidth` / `syncDocGrips` |
 | `welcome` | content | 空态页 | `openFile`/`clearAll` 控制 hidden |
 | `toast` | body 浮动 | 轻提示 | `toast()` |
@@ -455,6 +457,8 @@ flowchart TD
 | --- | --- | --- |
 | `openFile(f, phrase)` | 渲染主干，见 6.2 | 所有增强在此链上 |
 | `stepNav(d)` / `updateNav()` | 上/下篇切换与按钮状态 | 基于 `state.visible` |
+| `syncBackTop()` | 按 `#article.scrollTop` 切回到顶部按钮的 `.show` 与 `disabled` | 滚动监听（passive）驱动；切文件 / 清空时立即复位 |
+| `scrollArticleTop()` | 平滑滚回正文顶部（尊重 `prefers-reduced-motion`） | 只滚 `#article`，不动 hash / 历史 |
 | `bindLinkTargets(doc)` | `#` 页内锚点移除 `target`（原生跳转）；其余链接补 `target=_blank rel=noopener` | `sanitizeHtml` 之后调用；纯属性，innerHTML 往返自保留 |
 | `enableTaskChecks(doc)` | 勾选框可点（只读，提示一次不写盘） | 幂等增强 |
 | `enableCodeCopy(doc)` | 代码块包裹 `.codeblock` + 注入复制按钮（复制原文按钮同链路） | **幂等增强范例** |
@@ -612,6 +616,7 @@ flowchart TD
 | 侧栏行为（默认展开、图标、排序） | `buildTree`/`renderNode`；CSS | 排序统一 natural |
 | 侧栏折叠 / 展开 | `applySidebar`/`toggleSidebar`/`syncSideToggle`；CSS `body.side-collapsed` + `#sideRail`/`#btnSidebar` | 折叠态持久化键 `mdreader-sidebar`；`width` 的 `!important` 不能删；箭头/提示是动态文案，走 `tr()` |
 | 正文栏宽度（默认值 / 范围 / 复位 / 拖拽手感 / 避让） | CSS `:root{--doc-maxw}` + `.docGrip` 段；`applyDocWidth`/`docDragWidth`/`startDocResize`/`nudgeDocWidth`/`resetDocWidth`/`syncDocGrips`；常量 `DOC_W_MIN`/`GRIP_W`/`EDGE_CLEAR`/`SBAR_CLEAR` | 记忆键 `mdreader-docwidth`；两条手柄必须是 `#content` 最后两个子元素（隐藏规则靠兄弟选择器）；`GRIP_W` 要与 CSS 的 `.docGrip` 宽度一致；触屏/窄屏的"铺满"规则在那两条 media 查询里 |
+| 回到顶部按钮（显隐阈值 / 外观 / 层级） | `src/part1.html` 的 `#btnTop` CSS 与按钮元素；app.js `syncBackTop`/`scrollArticleTop`、常量 `BACKTOP_SHOW` | `z-index` 必须低于 `#tocPanel`（20）；按钮要排在两条 `.docGrip` 之前，手柄仍是 `#content` 最后两个子元素 |
 | 改界面语言/文案 | `DICT`（zh/en 都要加）+ part1 的 `data-i18n` 标注 | 用 `tr()`；重建后两语言各看一遍 |
 | 加新语言（如 ja） | `DICT.ja` + `applyLang` 白名单加分支 + `#btnLang` 文案 | 见 4.4 |
 | 快捷键 | 事件绑定区 `document keydown` | INPUT/TEXTAREA 豁免（Ctrl+B 例外，见 12 节） |
