@@ -76,11 +76,16 @@ summary:hover{background:var(--hover);color:var(--text)}
 .sr-head{font-weight:600;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sr-snip{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #sideStatus{padding:8px 12px;border-top:1px solid var(--border);color:var(--muted);font-size:12px}
-#content{flex:1;display:flex;flex-direction:column;min-width:0;position:relative;background:var(--bg)}
-#toolbar{display:flex;align-items:center;gap:8px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--border)}
+/* #content 是两行单列网格：第 1 行工具栏（auto，隐藏时高度为 0）、第 2 行正文（minmax(0,1fr)）；
+   列轨道固定为 minmax(0,1fr)（不能用 auto，否则窄窗口下工具栏的 min-content 会把轨道撑宽）。
+   绝对定位的 #tocPanel / #welcome 显式落进第 2 行——按 Grid 规范，绝对定位子项一旦指定
+   grid-row / grid-column，其包含块就是那个 grid area，所以目录面板从工具栏下沿开始，
+   不再盖住无定位的 #toolbar。两条 .docGrip 不指定网格位置，仍按 #content 的 padding box 定位。 */
+#content{flex:1;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);min-width:0;position:relative;background:var(--bg)}
+#toolbar{grid-row:1;grid-column:1;display:flex;align-items:center;gap:8px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--border)}
 #filePath{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:12.5px}
 #navPos{color:var(--muted);font-size:12px;min-width:64px;text-align:center}
-#article{flex:1;overflow:auto;position:relative}
+#article{grid-row:2;grid-column:1;min-height:0;overflow:auto;position:relative}
 #doc{max-width:var(--doc-maxw);margin:0 auto;padding:26px 40px 90px}
 /* 正文栏宽度手柄（左右各一条，骑在栏缘上）：一条 34px 的隐形带，鼠标移到栏缘附近才显形——
    居中的 4×44 圆条（--border 常色，悬停/聚焦/拖动转 --accent 并加粗）+ 1px 竖线（拖动把手），
@@ -135,7 +140,7 @@ body.doc-resizing{user-select:none;-webkit-user-select:none;cursor:col-resize}
 mark{background:var(--mark);padding:0 3px;border-radius:3px}
 #doc .err{color:var(--danger);padding:20px;text-align:center}
 #doc .rawview{white-space:pre-wrap;word-break:break-word;font-family:Consolas,monospace;font-size:13px}
-#tocPanel{position:absolute;top:0;right:0;bottom:0;width:280px;background:var(--panel);border-left:1px solid var(--border);overflow:auto;padding:14px 10px 30px;z-index:20;box-shadow:var(--shadow)}
+#tocPanel{grid-row:2;grid-column:1;position:absolute;top:0;right:0;bottom:0;width:280px;background:var(--panel);border-left:1px solid var(--border);overflow:auto;padding:14px 10px 30px;z-index:20;box-shadow:var(--shadow)}
 #tocPanel h6{margin:0 6px 8px;color:var(--muted);font-size:12px;letter-spacing:1px}
 #tocPanel ul{list-style:none;margin:0;padding:0}
 #tocPanel li{margin:1px 0}
@@ -145,7 +150,7 @@ mark{background:var(--mark);padding:0 3px;border-radius:3px}
 #tocPanel .toc-l2{padding-left:10px}
 #tocPanel .toc-l3{padding-left:20px;font-size:12.5px}
 #tocPanel .toc-l4{padding-left:30px;font-size:12px;color:var(--muted)}
-#welcome{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+#welcome{grid-row:2;grid-column:1;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
 .w-card{text-align:center;padding:60px 70px;border:2px dashed var(--border);border-radius:20px;background:var(--panel);color:var(--muted);max-width:520px}
 .w-card .big{font-size:56px;margin-bottom:16px}
 .w-card h2{margin:0 0 8px;color:var(--text)}

@@ -222,7 +222,7 @@ flowchart TB
 │  │   └─ #sideStatus
 │  ├─ #sideRail (宽 0 的分缝容器，不占位)
 │  │   └─ #btnSidebar                  ← 骑在栏目右缘的小圆钮：张开显 ‹，缩进显 ›
-│  └─ <section #content> (flex column)
+│  └─ <section #content> (grid 两行：工具栏 / 正文)
 │      ├─ #toolbar (hidden)  #filePath + #btnPrev #navPos #btnNext #btnToc #btnCopy #btnRaw
 │      ├─ #article > #doc              ← 阅读滚动容器 / 渲染产物挂载点
 │      │       #doc 宽度上限 = CSS 变量 --doc-maxw（默认 920px，JS 只覆写这一个变量）
@@ -270,7 +270,12 @@ flowchart TB
   或正在拖动）才淡入：竖直居中的 4×44 圆条（`--border`）与 1px `--accent` 竖线；
   光标常驻 `col-resize`，所以没显形也知道这儿能拖。
 - 主题 = `:root`（浅色）+ `[data-theme="dark"]`（深色）两组 CSS 变量，`applyTheme()` 只切换 `data-theme`。
-- 布局为 flex；`#article` 是唯一滚动容器；`#tocPanel`/`#welcome` 相对 `#article` 区域绝对定位。
+- 布局为两行单列 grid：`#content{display:grid;grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr)}`（列轨道必须写成 `minmax(0,1fr)`，`auto` 会被工具栏
+  的 min-content 撑宽）；第 1 行是工具栏（空态 hidden，行高 0），第 2 行是正文；`#article` 是
+  唯一滚动容器（`min-height:0` + `overflow:auto`）；`#tocPanel`/`#welcome` 用 `grid-row/column`
+  绝对定位在第 2 行的 grid area 上（包含块 = 正文区，所以目录面板从工具栏下沿开始）；两条
+  `.docGrip` 不参与网格，仍相对 `#content` 定位。
 
 ---
 
