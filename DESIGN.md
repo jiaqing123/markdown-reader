@@ -325,8 +325,8 @@ sequenceDiagram
     O->>M: marked.parse(f.text)
     M-->>O: HTML
     O->>P: sanitizeHtml(html)（SANITIZE_CFG）
-    O->>O: 所有 <a> 补 target=_blank rel=noopener
     O->>D: doc.innerHTML = html
+    O->>O: 仅外链 <a> 补 target=_blank rel=noopener；# 锚点交浏览器原生跳转
     O->>O: enableTaskChecks(doc)  ← 任务勾选框可点(只读)
     O->>O: enableCodeCopy(doc)    ← 代码块右上角「复制」按钮
     O->>O: ensureHeadingIds(doc)  ← h1-h6 生成唯一 id
@@ -455,6 +455,7 @@ flowchart TD
 | --- | --- | --- |
 | `openFile(f, phrase)` | 渲染主干，见 6.2 | 所有增强在此链上 |
 | `stepNav(d)` / `updateNav()` | 上/下篇切换与按钮状态 | 基于 `state.visible` |
+| `bindLinkTargets(doc)` | `#` 页内锚点移除 `target`（原生跳转）；其余链接补 `target=_blank rel=noopener` | `sanitizeHtml` 之后调用；纯属性，innerHTML 往返自保留 |
 | `enableTaskChecks(doc)` | 勾选框可点（只读，提示一次不写盘） | 幂等增强 |
 | `enableCodeCopy(doc)` | 代码块包裹 `.codeblock` + 注入复制按钮（复制原文按钮同链路） | **幂等增强范例** |
 | `ensureHeadingIds(doc)` | h1–h6 生成 slug 唯一 id | TOC/锚点依赖 |
@@ -505,7 +506,8 @@ flowchart TD
   及相对路径）。任务列表、搜索结果高亮依赖这两项追加。
 - **注入时机**：`marked` 输出 → `sanitizeHtml` → 才写入 `doc.innerHTML`；
   之后的 DOM 增强一律 `createElement/textContent`，不解析用户字符串。
-- **链接**：渲染后统一给 `<a>` 加 `target="_blank" rel="noopener"`。
+- **链接**：渲染后**仅外链** `<a>` 加 `target="_blank" rel="noopener"`；`#` 页内锚点
+  移除 `target`，走浏览器原生页内跳转（不加平滑动画、不改 hash 逻辑）。
 - **本地文件**：只读取用户显式授予的目录/文件；相对图片仅解析到
   `state.allFiles`（即同一次授权范围内）并转 blob URL，用完回收。
 - **红线**：不要向 `SANITIZE_CFG` 放开 `script`/事件属性；不要用 `innerHTML +=`
@@ -577,7 +579,7 @@ flowchart TD
    - 打开文件夹（含子目录）；拖放文件夹/文件；「打开文件」多选
    - GBK 编码旧文件能正常显示
    - 任务列表勾选（只读提示）；代码块复制（含长行横向滚动块）
-   - 相对路径图片显示；站内相对 .md 链接跳转
+   - 相对路径图片显示；页内 `#` 锚点跳转（相对 .md 文件链接仍未实现）
    - 文件名过滤 / 全文搜索（点击结果跳转+高亮）
 - 侧栏缩进 / 拉出（栏目右缘小圆钮、Ctrl+B 两条路径；张开时 ‹、缩进后 ›），重开页面能记住折叠态；
   展开后仍可拖拽调宽，且折叠不会丢掉之前拖出来的自定义宽度
@@ -675,7 +677,8 @@ flowchart TD
   它列出的就是菜单里会显示的名字（不需要人肉看菜单）。csc 不可用时回退 `open-with.vbs`。
 - 页面自检注意：`--dump-dom` 含内联脚本源码，断言前先剥掉 `<script>…</script>`。
 - **文档与实现的既有偏差**：README/本文档曾声称支持「站内相对 .md 链接跳转」，但 `app.js` 里
-  并没有实现（527 行反而给所有链接加了 `target=_blank`）。会话来源同样不支持；要做得先补解析逻辑。
+  并没有实现（相对 .md 链接仍按普通链接加 `target=_blank` 打开；页内 `#` 锚点已走原生跳转）。
+  会话来源同样不支持；要做得先补解析逻辑。
 - 代码块复制内容是 `code.textContent` 原样（含可能的结尾换行），仅按钮文案/状态是动态的。
 - 构建产物与源码必须**一起提交**；仅改 `index.html` 会在下次重建时丢失。
 - 无头自检里的示例固定写死在 app.js selftest 分支，改动渲染功能时顺手扩充断言。

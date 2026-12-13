@@ -926,8 +926,8 @@ if(__exports != exports)module.exports = exports;return module.exports}));
     try { html = marked.parse(f.text || ''); }
     catch (e) { html = '<div class="err">' + tr('errParse', { e: esc((e && e.message) || e) }) + '</div>'; }
     html = sanitizeHtml(html);
-    html = html.replace(/<a /g, '<a target="_blank" rel="noopener" ');
     doc.innerHTML = html;
+    bindLinkTargets(doc);   // 页内 #锚点走原生跳转，仅外链加 target=_blank
 
     enableTaskChecks(doc);
     enableCodeCopy(doc);
@@ -951,6 +951,23 @@ if(__exports != exports)module.exports = exports;return module.exports}));
     $('#btnPrev').disabled = idx <= 0;
     $('#btnNext').disabled = idx < 0 || idx >= state.visible.length - 1;
     $('#navPos').textContent = idx >= 0 ? (idx + 1) + ' / ' + state.visible.length : '';
+  }
+
+  /* 链接打开方式（每次重设 innerHTML 后调用，属性重复设置天然幂等）：
+     - 以 # 开头的页内锚点：移除 target，交给浏览器原生页内跳转（不能被劫持成新窗口）；
+     - 其余链接（外链 / 相对路径）：沿用既有策略 target=_blank + rel=noopener。
+     属性必须在 sanitizeHtml 之后设置，避免被清洗。 */
+  function bindLinkTargets(doc) {
+    var as = doc.querySelectorAll('a[href]');
+    for (var i = 0; i < as.length; i++) {
+      var a = as[i];
+      if (a.getAttribute('href').trim().charAt(0) === '#') {
+        a.removeAttribute('target');
+      } else {
+        a.setAttribute('target', '_blank');
+        a.setAttribute('rel', 'noopener');
+      }
+    }
   }
 
   /* 任务列表勾选框：可点击切换（只读预览，仅本次浏览生效，不写入文件） */
@@ -1032,11 +1049,13 @@ if(__exports != exports)module.exports = exports;return module.exports}));
       var a = document.createElement('a');
       a.href = '#' + h.id;
       a.textContent = h.text;
-      a.addEventListener('click', function (e) {
-        e.preventDefault();
-        var el = document.getElementById(h.id);
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
+      a.addEventListener('click', (function (id) {   // 每个条目绑定自己的 id（var h 是循环共享绑定）
+        return function (e) {
+          e.preventDefault();
+          var el = document.getElementById(id);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+      })(h.id));
       li.appendChild(a);
       ul.appendChild(li);
     }
