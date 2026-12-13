@@ -256,7 +256,7 @@ flowchart TB
 | `btnToc` / `tocPanel` | content | 目录开关与面板 | 事件区、`buildToc`、Esc |
 | `btnCopy` / `btnRaw` | toolbar | 复制原文 / 源文本切换 | `copyRaw` / `toggleRaw` |
 | `article` / `doc` | content | 滚动容器 / 渲染挂载点（**几乎所有阅读逻辑的目标**） | `openFile` 及全部 `enableXxx`/`buildToc`/`resolveImages` |
-| `btnTop` | content（fixed，视口右下角） | 回到顶部圆钮（`aria-label`/`title` 走 `tr('backTopTitle')`）：`#article.scrollTop > 240` 才加 `.show` 淡入，点击平滑滚回顶部；`z-index:15` 低于目录面板（20），面板打开时被盖住；隐藏时 `disabled` + 不可点 | `syncBackTop` / `scrollArticleTop`、`#article` 的 scroll 监听 |
+| `btnTop` | content（fixed，视口右下角） | 回到顶部圆钮（`aria-label`/`title` 走 `tr('backTopTitle')`）：`#article.scrollTop > 240` 才加 `.show` 淡入，点击平滑滚回顶部；目录面板打开时整钮左移到面板左侧（`#tocPanel:not([hidden]) ~ #btnTop`，留 16px 间隙；≤760px 按 220px 面板宽度），仍可见可用且不压目录条目；隐藏时 `disabled` + 不可点 | `syncBackTop` / `scrollArticleTop`、`#article` 的 scroll 监听 |
 | `docGripL` / `docGripR` | content（article 左右缘） | 正文栏宽度手柄（`role="separator"`，可聚焦，`data-dir` 定左右）：**鼠标移到栏缘附近**（34px 隐形带）才浮出小圆条，拖它改宽、双击复位、`←/→` 微调、Home/End 到最窄/最宽；位置与 aria 数值由 `syncDocGrips()` 算（左手柄避让侧栏与开合圆钮、右手柄避让滚动条）；欢迎页 / 目录面板打开 / ≤760px / 触屏下 CSS 自动隐藏 | `startDocResize` / `resetDocWidth` / `nudgeDocWidth` / `syncDocGrips` |
 | `welcome` | content | 空态页 | `openFile`/`clearAll` 控制 hidden |
 | `toast` | body 浮动 | 轻提示 | `toast()` |
